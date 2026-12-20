@@ -59,7 +59,8 @@ class KeywordFilter:
         self,
         keywords: List[Tuple[str, float]],
         sector_code: str,
-        penalty: float = 0.3
+        penalty: float = 0.3,
+        sort: bool = True,
     ) -> List[Tuple[str, float]]:
         """
         Filter keywords based on sector-specific negative keywords.
@@ -68,6 +69,7 @@ class KeywordFilter:
             keywords: List of (keyword, score) tuples
             sector_code: Sector code for negative keyword filtering
             penalty: Penalty multiplier for negative keywords
+            sort: Whether to sort the returned list by score descending
 
         Returns:
             Filtered and re-scored keywords
@@ -95,8 +97,8 @@ class KeywordFilter:
             if new_score > 0:  # Keep only positive scores
                 filtered.append((kw, new_score))
 
-        # Re-sort by score
-        filtered.sort(key=lambda x: x[1], reverse=True)
+        if sort:
+            filtered.sort(key=lambda x: x[1], reverse=True)
 
         return filtered
 
@@ -104,15 +106,17 @@ class KeywordFilter:
         self,
         keywords: List[Tuple[str, float]],
         background_corpus_stats: Optional[Dict] = None,
-        rare_weight: float = 0.8
+        rare_weight: float = 0.8,
+        sort: bool = True,
     ) -> List[Tuple[str, float]]:
         """
         Filter based on information value (prefer rare/specific terms).
 
         Args:
             keywords: List of (keyword, score) tuples
-            background_corpus_stats: Optional corpus statistics
+            background_corpus_stats: Optional corpus statistics (reserved for API compatibility)
             rare_weight: Weight for information value (0-1)
+            sort: Whether to sort the returned list by score descending
 
         Returns:
             Re-scored keywords based on information value
@@ -131,7 +135,8 @@ class KeywordFilter:
 
             re_scored.append((kw, adjusted_score))
 
-        re_scored.sort(key=lambda x: x[1], reverse=True)
+        if sort:
+            re_scored.sort(key=lambda x: x[1], reverse=True)
 
         return re_scored
 
@@ -230,10 +235,10 @@ class KeywordFilter:
 
         # 3. Filter by sector relevance
         if sector_code:
-            keywords = self.filter_by_sector_relevance(keywords, sector_code)
+            keywords = self.filter_by_sector_relevance(keywords, sector_code, sort=False)
 
         # 4. Filter by information value
-        keywords = self.filter_by_information_value(keywords)
+        keywords = self.filter_by_information_value(keywords, sort=False)
 
         # 5. Apply minimum score threshold
         keywords = [(kw, score) for kw, score in keywords if score >= min_score]

@@ -120,8 +120,8 @@ class TaxonomyManager:
             "seed_counts": counts,
             "total_seeds": sum(counts.values()),
             "avg_seeds_per_sector": round(sum(counts.values()) / max(len(counts), 1), 1),
-            "min_seeds": min(counts.values()),
-            "max_seeds": max(counts.values()),
+            "min_seeds": min(counts.values(), default=0),
+            "max_seeds": max(counts.values(), default=0),
         }
 
     def __repr__(self) -> str:

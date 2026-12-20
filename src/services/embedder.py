@@ -5,12 +5,14 @@ Provides embeddings for texts and sector descriptions using
 sentence-transformers for multilingual support.
 """
 
+import hashlib
 import logging
-from typing import List, Dict, Optional
-import numpy as np
-from sentence_transformers import SentenceTransformer
 import os
 from pathlib import Path
+from typing import Dict, List, Optional
+
+import numpy as np
+from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +85,7 @@ class EmbeddingService:
         show_progress: bool = False
     ) -> List[np.ndarray]:
         """
-        Generate embeddings for multiple texts.
+        Generate embeddings for multiple texts in batches.
 
         Args:
             texts: List of texts to embed
@@ -94,15 +96,40 @@ class EmbeddingService:
         Returns:
             List of embedding vectors
         """
-        embeddings = []
+        if not texts:
+            return []
 
-        for i, text in enumerate(texts):
-            if show_progress and i % max(1, len(texts) // 10) == 0:
-                logger.info(f"Embedding progress: {i}/{len(texts)}")
+        if not use_cache:
+            encoded = self.model.encode(
+                texts,
+                batch_size=batch_size,
+                convert_to_numpy=True,
+                show_progress_bar=show_progress,
+            )
+            return [np.asarray(vec) for vec in encoded]
 
-            embeddings.append(self.embed_text(text, use_cache=use_cache))
+        keys = [self._get_cache_key(t) for t in texts]
+        uncached_keys: List[str] = []
+        uncached_texts: List[str] = []
+        seen_uncached = set()
 
-        return embeddings
+        for key, text in zip(keys, texts):
+            if key not in self._embedding_cache and key not in seen_uncached:
+                seen_uncached.add(key)
+                uncached_keys.append(key)
+                uncached_texts.append(text)
+
+        if uncached_texts:
+            encoded = self.model.encode(
+                uncached_texts,
+                batch_size=batch_size,
+                convert_to_numpy=True,
+                show_progress_bar=show_progress,
+            )
+            for key, vec in zip(uncached_keys, encoded):
+                self._embedding_cache[key] = np.asarray(vec)
+
+        return [self._embedding_cache[key] for key in keys]
 
     def similarity(
         self,
@@ -119,43 +146,98 @@ class EmbeddingService:
             metric: Similarity metric ('cosine', 'euclidean')
 
         Returns:
-            Similarity score between 0 and 1
+            Similarity score
         """
+        v1 = np.asarray(embedding1, dtype=np.float64).ravel()
+        v2 = np.asarray(embedding2, dtype=np.float64).ravel()
+
         if metric == "cosine":
-            # Cosine similarity
-            from sklearn.metrics.pairwise import cosine_similarity
-            similarity = cosine_similarity(
-                embedding1.reshape(1, -1),
-                embedding2.reshape(1, -1)
-            )[0][0]
-            return float(similarity)
+            denom = float(np.linalg.norm(v1) * np.linalg.norm(v2))
+            if denom == 0.0:
+                return 0.0
+            return float(np.dot(v1, v2) / denom)
 
-        elif metric == "euclidean":
-            # Euclidean distance converted to similarity
-            from sklearn.metrics.pairwise import euclidean_distances
-            distance = euclidean_distances(
-                embedding1.reshape(1, -1),
-                embedding2.reshape(1, -1)
-            )[0][0]
-            # Convert to similarity (0-1 range)
-            similarity = 1 / (1 + distance)
-            return float(similarity)
+        if metric == "euclidean":
+            distance = float(np.linalg.norm(v1 - v2))
+            return float(1.0 / (1.0 + distance))
 
-        else:
-            raise ValueError(f"Unknown metric: {metric}")
+        raise ValueError(f"Unknown metric: {metric}")
+
+    def cosine_similarities(
+        self,
+        query: np.ndarray,
+        candidates: np.ndarray,
+        candidates_normalized: bool = False,
+    ) -> np.ndarray:
+        """Compute cosine similarities between query vector(s) and candidate rows.
+
+        Args:
+            query: 1D vector of shape ``(D,)`` or 2D matrix of shape ``(N, D)``
+            candidates: 2D matrix of shape ``(M, D)``
+            candidates_normalized: Set True if rows of *candidates* already have
+                unit L2 norm (or zero norm)
+
+        Returns:
+            1D array of shape ``(M,)`` for a 1D query, or 2D ``(N, M)`` for a 2D query
+        """
+        cand = np.asarray(candidates, dtype=np.float64)
+        if cand.size == 0:
+            q_arr = np.asarray(query, dtype=np.float64)
+            return np.empty((q_arr.shape[0], 0), dtype=np.float64) if q_arr.ndim == 2 else np.empty(0, dtype=np.float64)
+
+        if not candidates_normalized:
+            cand_norms = np.linalg.norm(cand, axis=1, keepdims=True)
+            cand = np.divide(cand, cand_norms, out=np.zeros_like(cand), where=cand_norms > 0.0)
+
+        q = np.asarray(query, dtype=np.float64)
+        if q.ndim == 1:
+            q_norm = float(np.linalg.norm(q))
+            if q_norm == 0.0:
+                return np.zeros(cand.shape[0], dtype=np.float64)
+            return cand @ (q / q_norm)
+
+        q_norms = np.linalg.norm(q, axis=1, keepdims=True)
+        q_unit = np.divide(q, q_norms, out=np.zeros_like(q), where=q_norms > 0.0)
+        return q_unit @ cand.T
 
     def _get_cache_key(self, text: str) -> str:
-        """Generate cache key for text (using hash)."""
-        import hashlib
-        return hashlib.md5(text.encode()).hexdigest()
+        """Generate model-scoped SHA-256 cache key for text."""
+        payload = f"{self.model_name}\0{text}".encode("utf-8")
+        return hashlib.sha256(payload).hexdigest()
 
     def _load_cache(self):
-        """Load cached embeddings from disk if available."""
+        """Load cached embeddings from disk without pickle deserialization."""
         cache_file = os.path.join(self.cache_dir, "embeddings.npz")
         try:
             if os.path.exists(cache_file):
-                data = np.load(cache_file, allow_pickle=True)
-                self._embedding_cache = dict(data['embeddings'].item())
-                logger.info(f"Loaded {len(self._embedding_cache)} cached embeddings")
+                with np.load(cache_file, allow_pickle=False) as data:
+                    if "keys" in data and "vectors" in data:
+                        keys = data["keys"].tolist()
+                        vectors = data["vectors"]
+                        self._embedding_cache = {
+                            str(k): np.asarray(v) for k, v in zip(keys, vectors)
+                        }
+                        logger.info(f"Loaded {len(self._embedding_cache)} cached embeddings")
         except Exception as e:
             logger.warning(f"Could not load cache: {e}")
+
+    def save_cache(self) -> None:
+        """Persist the in-memory embedding cache atomically without pickle."""
+        if not self._embedding_cache:
+            return
+        cache_file = os.path.join(self.cache_dir, "embeddings.npz")
+        tmp_file = os.path.join(self.cache_dir, ".embeddings.tmp.npz")
+        try:
+            Path(self.cache_dir).mkdir(parents=True, exist_ok=True)
+            keys = np.array(list(self._embedding_cache.keys()), dtype=str)
+            vectors = np.stack([np.asarray(v) for v in self._embedding_cache.values()])
+            np.savez(tmp_file, keys=keys, vectors=vectors)
+            os.replace(tmp_file, cache_file)
+            logger.info(f"Saved {len(self._embedding_cache)} cached embeddings")
+        except Exception as e:
+            if os.path.exists(tmp_file):
+                try:
+                    os.remove(tmp_file)
+                except OSError:
+                    pass
+            logger.warning(f"Could not save cache: {e}")

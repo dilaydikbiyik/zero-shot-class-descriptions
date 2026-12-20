@@ -42,7 +42,10 @@ def get_embedder(model_name: str = EMBEDDING_MODEL, device: str = "cpu") -> Embe
 
 @lru_cache(maxsize=4)
 def get_extractor(model_name: str = EMBEDDING_MODEL) -> KeywordExtractor:
-    return KeywordExtractor(model_name=model_name)
+    return KeywordExtractor(
+        model_name=model_name,
+        embedding_model=get_embedder(model_name).model,
+    )
 
 
 @lru_cache(maxsize=1)

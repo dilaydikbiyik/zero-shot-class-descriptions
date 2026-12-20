@@ -22,6 +22,9 @@ if os.path.isdir(_LOCAL_NLTK) and _LOCAL_NLTK not in nltk.data.path:
 # fallback below is what actually ran. One tokeniser everywhere is worth more
 # here than linguistic tokenisation on some machines only.
 WORD_PATTERN = re.compile(r'\b\w+\b', re.UNICODE)
+_WHITESPACE_PATTERN = re.compile(r'\s+')
+_ISOLATED_NUMBER_PATTERN = re.compile(r'\b\d+\b')
+_VALID_NGRAM_PATTERN = re.compile(r"^[a-zA-Z\s\-']+$")
 
 try:
     nltk.data.find('corpora/stopwords')
@@ -57,6 +60,8 @@ class TextPreprocessor:
         self.email_pattern = re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b')
 
         self.preserve_chars = {'-', "'"} if self.preserve_hyphens else set()
+        preserved = re.escape(''.join(sorted(self.preserve_chars)))
+        self._punct_pattern = re.compile(r'[^\w\s' + preserved + r']')
 
         self.stopwords = self._load_stopwords()
 
@@ -96,6 +101,10 @@ class TextPreprocessor:
                 'among', 'within', 'without', 'against', 'along', 'around', 'beside',
                 'besides', 'near', 'next', 'over', 'under', 'upon', 'via', 'while'
             }
+        }
+        self._combined_stopwords = {
+            lang: frozenset(self.stopwords.get(lang, set()) | self.sector_stopwords.get(lang, set()))
+            for lang in set(self.stopwords) | set(self.sector_stopwords)
         }
 
     def _load_stopwords(self) -> Dict[str, set]:
@@ -145,15 +154,12 @@ class TextPreprocessor:
         text = unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode('ascii')
 
         if self.remove_punctuation:
-            preserved = re.escape(''.join(sorted(self.preserve_chars)))
-            text = re.sub(r'[^\w\s' + preserved + r']', ' ', text)
-
-        text = re.sub(r'\s+', ' ', text).strip()
+            text = self._punct_pattern.sub(' ', text)
 
         # Remove isolated numbers (but keep numbers in words)
-        text = re.sub(r'\b\d+\b', '', text)
+        text = _ISOLATED_NUMBER_PATTERN.sub('', text)
 
-        text = re.sub(r'\s+', ' ', text).strip()
+        text = _WHITESPACE_PATTERN.sub(' ', text).strip()
 
         return text
 
@@ -192,7 +198,9 @@ class TextPreprocessor:
         if lang not in self.stopwords:
             lang = 'en'  # fallback to English
 
-        all_stopwords = self.stopwords.get(lang, set()) | self.sector_stopwords.get(lang, set())
+        all_stopwords = self._combined_stopwords.get(lang)
+        if all_stopwords is None:
+            all_stopwords = self.stopwords.get(lang, set()) | self.sector_stopwords.get(lang, set())
 
         return [token for token in tokens if token.lower() not in all_stopwords]
 
@@ -209,13 +217,15 @@ class TextPreprocessor:
         Returns:
             List of tokens
         """
-        if lang == "auto":
-            lang, _ = self.detect_language(text)
-
         return WORD_PATTERN.findall(text)
 
     def generate_ngram_candidates(
-        self, text: str, n_range: Optional[Tuple[int, int]] = None
+        self,
+        text: str,
+        n_range: Optional[Tuple[int, int]] = None,
+        *,
+        _cleaned_text: Optional[str] = None,
+        _lang: Optional[str] = None,
     ) -> List[str]:
         """
         Generate n-gram candidates from text.
@@ -231,11 +241,14 @@ class TextPreprocessor:
         if n_range is None:
             n_range = (1, self.max_ngram_length)
 
-        cleaned_text = self.clean_text(text)
+        cleaned_text = self.clean_text(text) if _cleaned_text is None else _cleaned_text
 
         tokens = self.tokenize_text(cleaned_text)
 
-        lang, _ = self.detect_language(text)
+        if _lang is None:
+            lang, _ = self.detect_language(text)
+        else:
+            lang = _lang
         filtered_tokens = self.remove_stopwords(tokens, lang)
 
         if not filtered_tokens:
@@ -276,14 +289,14 @@ class TextPreprocessor:
             return False
 
         # Must contain only letters, spaces, hyphens, apostrophes
-        if not re.match(r"^[a-zA-Z\s\-']+$", ngram):
+        if not _VALID_NGRAM_PATTERN.match(ngram):
             return False
 
         # Should not start or end with stopwords (for n>1)
         if n > 1:
             words = ngram.split()
-            lang = 'en'  # default
-            if any(word.lower() in self.stopwords.get(lang, set()) for word in [words[0], words[-1]]):
+            en_stopwords = self.stopwords.get('en', set())
+            if words[0].lower() in en_stopwords or words[-1].lower() in en_stopwords:
                 return False
 
         # Should not be all uppercase (likely abbreviations)
@@ -306,7 +319,9 @@ class TextPreprocessor:
 
         cleaned_text = self.clean_text(text, lang)
 
-        candidates = self.generate_ngram_candidates(text)
+        candidates = self.generate_ngram_candidates(
+            text, _cleaned_text=cleaned_text, _lang=lang
+        )
 
         return {
             'original_text': text,
@@ -318,25 +333,32 @@ class TextPreprocessor:
         }
 
 
+_DEFAULT_PREPROCESSOR: Optional[TextPreprocessor] = None
+
+
+def _get_default_preprocessor() -> TextPreprocessor:
+    """Return a lazily cached default TextPreprocessor instance."""
+    global _DEFAULT_PREPROCESSOR
+    if _DEFAULT_PREPROCESSOR is None:
+        _DEFAULT_PREPROCESSOR = TextPreprocessor()
+    return _DEFAULT_PREPROCESSOR
+
+
 def clean_text(text: str, lang: str = "auto") -> str:
     """Clean text using default preprocessor."""
-    preprocessor = TextPreprocessor()
-    return preprocessor.clean_text(text, lang)
+    return _get_default_preprocessor().clean_text(text, lang)
 
 
 def detect_language(text: str) -> Tuple[str, float]:
     """Detect language of text."""
-    preprocessor = TextPreprocessor()
-    return preprocessor.detect_language(text)
+    return _get_default_preprocessor().detect_language(text)
 
 
 def generate_ngram_candidates(text: str, n_range: Tuple[int, int] = (1, 3)) -> List[str]:
     """Generate n-gram candidates from text."""
-    preprocessor = TextPreprocessor()
-    return preprocessor.generate_ngram_candidates(text, n_range)
+    return _get_default_preprocessor().generate_ngram_candidates(text, n_range)
 
 
 def preprocess_pipeline(text: str) -> Dict[str, Any]:
     """Run complete preprocessing pipeline."""
-    preprocessor = TextPreprocessor()
-    return preprocessor.preprocess_pipeline(text)
+    return _get_default_preprocessor().preprocess_pipeline(text)

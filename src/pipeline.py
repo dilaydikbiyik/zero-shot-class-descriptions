@@ -46,6 +46,7 @@ def build_controller(
         model_name=get(config, "embedding.model_name"),
         sectors_file=taxonomy,
         device=get(config, "embedding.device", "cpu"),
+        embedding_model=embedder.model,
     )
     keyword_filter = KeywordFilter(sectors_file=taxonomy)
     preprocessor = TextPreprocessor(config=config.get("preprocessing"))

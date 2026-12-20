@@ -23,7 +23,8 @@ class KeywordExtractor:
         self,
         model_name: str = "paraphrase-multilingual-MiniLM-L12-v2",
         sectors_file: str = "data/taxonomy/sectors.json",
-        device: str = "cpu"
+        device: str = "cpu",
+        embedding_model=None,
     ):
         """
         Initialize the keyword extractor.
@@ -31,13 +32,24 @@ class KeywordExtractor:
         Args:
             model_name: Name of the embedding model
             sectors_file: Path to sectors configuration file
-            device: Device to use ('cpu' or 'cuda')
+            device: Device to use ('cpu', 'cuda', or 'mps')
+            embedding_model: Optional pre-loaded SentenceTransformer instance
+                to share with EmbeddingService instead of loading a second copy
         """
         self.model_name = model_name
         self.device = device
 
-        logger.info(f"Initializing KeyBERT with model: {model_name}")
-        self.kw_model = KeyBERT(model=model_name)
+        if embedding_model is not None:
+            logger.info(f"Initializing KeyBERT with shared model: {model_name}")
+            self.kw_model = KeyBERT(model=embedding_model)
+        elif device != "cpu":
+            from sentence_transformers import SentenceTransformer
+
+            logger.info(f"Initializing KeyBERT with model: {model_name} on {device}")
+            self.kw_model = KeyBERT(model=SentenceTransformer(model_name, device=device))
+        else:
+            logger.info(f"Initializing KeyBERT with model: {model_name}")
+            self.kw_model = KeyBERT(model=model_name)
 
         self.sector_keywords = self._load_sector_keywords(sectors_file)
         logger.info(f"Loaded seed keywords for {len(self.sector_keywords)} sectors")

@@ -7,6 +7,7 @@ configuration option that changes nothing is worse than no option at all.
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -70,7 +71,7 @@ def load_config(path: Optional[str] = None) -> Dict[str, Any]:
     """
     config_path = Path(path or DEFAULT_CONFIG_PATH)
     if not config_path.exists():
-        return dict(DEFAULTS)
+        return copy.deepcopy(DEFAULTS)
     with open(config_path, encoding="utf-8") as fh:
         loaded = yaml.safe_load(fh) or {}
     if not isinstance(loaded, dict):

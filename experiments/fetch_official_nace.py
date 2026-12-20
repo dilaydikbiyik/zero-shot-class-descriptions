@@ -51,6 +51,7 @@ import io
 import json
 import re
 import sys
+import urllib.parse
 import urllib.request
 import zipfile
 from typing import Dict
@@ -71,14 +72,22 @@ ATTRIBUTION = (
 )
 
 
+MAX_MEMBER_BYTES = 100 * 1024 * 1024  # 100 MB decompression cap
+
+
 def download() -> str:
     """The archive, read into memory; nothing is written outside the repository."""
+    if urllib.parse.urlparse(URL).scheme != "https":
+        raise ValueError(f"Refusing non-HTTPS URL: {URL!r}")
     with urllib.request.urlopen(URL, timeout=120) as response:
         blob = response.read()
     with zipfile.ZipFile(io.BytesIO(blob)) as archive:
         member = next((n for n in archive.namelist() if INNER in n), None)
         if member is None:
             sys.exit(f"no member matching {INNER!r} in the archive: {archive.namelist()}")
+        info = archive.getinfo(member)
+        if info.file_size > MAX_MEMBER_BYTES:
+            sys.exit(f"refusing oversized archive member {member!r} ({info.file_size} bytes)")
         return archive.read(member).decode("utf-8-sig"), member
 
 

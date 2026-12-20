@@ -214,7 +214,16 @@ class ExtractionController:
             List of extraction results
         """
         self.logger.info(f"Starting batch extraction for {len(texts)} texts...")
-        batch_start = time.time()
+        batch_start = time.perf_counter()
+
+        # Pre-warm the embedding cache in a single batched forward pass when
+        # classifying raw texts so per-document classification hits the cache.
+        if (
+            texts
+            and not self.config.get("classify_preprocessed_text", False)
+            and hasattr(self.embedding_service, "embed_texts")
+        ):
+            self.embedding_service.embed_texts(texts)
 
         results = []
 
@@ -222,15 +231,15 @@ class ExtractionController:
             if show_progress:
                 self.logger.info("Processing %d/%d...", i + 1, len(texts))
 
-            t0 = time.time()
+            t0 = time.perf_counter()
             result = self.extract(
                 text,
                 top_n_keywords=top_n_keywords
             )
-            result["processing_time_ms"] = round((time.time() - t0) * 1000, 1)
+            result["processing_time_ms"] = round((time.perf_counter() - t0) * 1000, 1)
             results.append(result)
 
-        batch_elapsed = round(time.time() - batch_start, 2)
+        batch_elapsed = round(time.perf_counter() - batch_start, 2)
         self.logger.info(
             f"Batch extraction completed. Processed {len(texts)} texts "
             f"in {batch_elapsed}s."
