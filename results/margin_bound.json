@@ -1,0 +1,127 @@
+{
+  "study": "margin_bound",
+  "proof_doc": "docs/margin_bound.md",
+  "revision": "b2898c2",
+  "seed": 42,
+  "summary": {
+    "real_classes_checked": 103,
+    "theorem1_max_abs_error_real": 4.718447854656915e-16,
+    "theorem2_total_violations_real": 0,
+    "tight_geom_total_violations_real": 0,
+    "theorem3_total_violations_real": 0,
+    "pooled_rho_delta_a_vs_delta_margin": 0.7679897201599086,
+    "pooled_rho_r_delta_a_vs_delta_margin": 0.7684400123006634
+  },
+  "synthetic": {
+    "3.0": {
+      "classes": 21,
+      "theorem1_max_abs_error": 8.326672684688674e-17,
+      "theorem2_sandwich_violations": 0,
+      "tight_geom_violations": 0,
+      "theorem3_geom_violations": 0,
+      "mean_cohesion_r": 0.3546201470967957,
+      "mean_nearest_centroid_cos": 0.213092973781499,
+      "mean_sandwich_width": 0.26485798311863173,
+      "rho_delta_a_vs_delta_margin": 0.9259740259740258,
+      "rho_r_delta_a_vs_delta_margin": 0.8727272727272727
+    },
+    "1.5": {
+      "classes": 21,
+      "theorem1_max_abs_error": 4.163336342344337e-17,
+      "theorem2_sandwich_violations": 0,
+      "tight_geom_violations": 0,
+      "theorem3_geom_violations": 0,
+      "mean_cohesion_r": 0.19572470534289382,
+      "mean_nearest_centroid_cos": 0.24760998121655753,
+      "mean_sandwich_width": 0.24848160694187676,
+      "rho_delta_a_vs_delta_margin": 0.8766233766233766,
+      "rho_r_delta_a_vs_delta_margin": 0.890909090909091
+    },
+    "0.75": {
+      "classes": 21,
+      "theorem1_max_abs_error": 2.0816681711721685e-17,
+      "theorem2_sandwich_violations": 0,
+      "tight_geom_violations": 0,
+      "theorem3_geom_violations": 0,
+      "mean_cohesion_r": 0.1159997694557583,
+      "mean_nearest_centroid_cos": 0.21630651722089803,
+      "mean_sandwich_width": 0.2733274080347283,
+      "rho_delta_a_vs_delta_margin": 0.8194805194805195,
+      "rho_r_delta_a_vs_delta_margin": 0.7948051948051948
+    },
+    "0.4": {
+      "classes": 21,
+      "theorem1_max_abs_error": 1.214306433183765e-17,
+      "theorem2_sandwich_violations": 0,
+      "tight_geom_violations": 0,
+      "theorem3_geom_violations": 0,
+      "mean_cohesion_r": 0.08209961924230098,
+      "mean_nearest_centroid_cos": 0.23780222017310193,
+      "mean_sandwich_width": 0.238217727811058,
+      "rho_delta_a_vs_delta_margin": 0.8311688311688311,
+      "rho_r_delta_a_vs_delta_margin": 0.922077922077922
+    }
+  },
+  "corpora": {
+    "NACE": {
+      "classes": 18,
+      "theorem1_max_abs_error": 4.718447854656915e-16,
+      "theorem2_sandwich_violations": 0,
+      "tight_geom_violations": 0,
+      "theorem3_geom_violations": 0,
+      "mean_cohesion_r": 0.7406770820928406,
+      "mean_nearest_centroid_cos": 0.7650212636967801,
+      "mean_sandwich_width": 0.0954927737746655,
+      "rho_delta_a_vs_delta_margin": 0.9071207430340558,
+      "rho_r_delta_a_vs_delta_margin": 0.8761609907120743
+    },
+    "20NG": {
+      "classes": 20,
+      "theorem1_max_abs_error": 5.204170427930421e-17,
+      "theorem2_sandwich_violations": 0,
+      "tight_geom_violations": 0,
+      "theorem3_geom_violations": 0,
+      "mean_cohesion_r": 0.4843414574983661,
+      "mean_nearest_centroid_cos": 0.7849704541267648,
+      "mean_sandwich_width": 0.04069073994443325,
+      "rho_delta_a_vs_delta_margin": 0.7819548872180451,
+      "rho_r_delta_a_vs_delta_margin": 0.7684210526315788
+    },
+    "Reuters": {
+      "classes": 12,
+      "theorem1_max_abs_error": 6.245004513516506e-17,
+      "theorem2_sandwich_violations": 0,
+      "tight_geom_violations": 0,
+      "theorem3_geom_violations": 0,
+      "mean_cohesion_r": 0.5893403336435986,
+      "mean_nearest_centroid_cos": 0.6534017488736713,
+      "mean_sandwich_width": 0.0685001604641859,
+      "rho_delta_a_vs_delta_margin": 0.8741258741258742,
+      "rho_r_delta_a_vs_delta_margin": 0.9160839160839163
+    },
+    "Brown": {
+      "classes": 15,
+      "theorem1_max_abs_error": 7.632783294297951e-17,
+      "theorem2_sandwich_violations": 0,
+      "tight_geom_violations": 0,
+      "theorem3_geom_violations": 0,
+      "mean_cohesion_r": 0.4905609310883353,
+      "mean_nearest_centroid_cos": 0.7960151342427835,
+      "mean_sandwich_width": 0.07630023390860247,
+      "rho_delta_a_vs_delta_margin": 0.8464285714285712,
+      "rho_r_delta_a_vs_delta_margin": 0.825
+    },
+    "arXiv": {
+      "classes": 38,
+      "theorem1_max_abs_error": 6.245004513516506e-17,
+      "theorem2_sandwich_violations": 0,
+      "tight_geom_violations": 0,
+      "theorem3_geom_violations": 0,
+      "mean_cohesion_r": 0.6006616489387401,
+      "mean_nearest_centroid_cos": 0.8686575299890693,
+      "mean_sandwich_width": 0.0688431854896808,
+      "rho_delta_a_vs_delta_margin": 0.9006455848561111,
+      "rho_r_delta_a_vs_delta_margin": 0.9013021118284277
+    }
+  }
+}

@@ -8,7 +8,7 @@ classes. Eleven preregistered studies, 51 predictions committed to version contr
 before they were measured, 42 held and the nine failures published. 80
 comparisons corrected together with Holm (49 nominal, 34 surviving). The advice
 the work supports is collected in `docs/recipe.md`, with a measured budget, a
-measured price for getting it wrong, and an abstention curve. 266 tests in CI,
+measured price for getting it wrong, and an abstention curve. 284 tests in CI,
 paper body at the 8-page limit. Submitted to ARR on 12 October 2026 as
 submission 6377; the version that was uploaded is pinned at tag
 `v1-arr-october-2026` and described in `docs/submission_v1.md`. **That
@@ -35,8 +35,15 @@ licenses is: where the terse classifier is already somewhat right, an unlabelled
 sample tells you whether rewriting pays at all. It does not license an order to
 work in; see the rewrite-priority simulation. `make labelfree`,
 `results/labelfree_predictor.json`, paper §*The quantity, without labels*.
-**Still open from it:** a threshold rule with a measured false-positive rate,
-i.e. "how large must the estimate be before rewriting is worth the effort".
+**Follow-up closed:** calibrated threshold rule with measured false-positive
+rate over the 102 pooled classes (`make labelfree-threshold`,
+`results/labelfree_threshold.json`; exploratory, outside the Holm family).
+ROC-AUC is 0.769 against 0.818 for the labelled ceiling. Because terse
+pseudo-assignment biases Δâ negative, the sign rule (Δâ ≥ 0.00) already holds
+pooled FPR to 8.7% (81.0% precision, +12.9 pp mean recall gain, 30.4% TPR);
+leave-one-corpus-out calibration for FPR ≤ 10% (mean τ = −0.005) yields 10.9%
+out-of-corpus FPR and 80.0% precision (35.7% TPR), and Δâ ≥ +0.04 cuts pooled
+FPR to 2.2% (87.5% precision, +18.1 pp gain).
 
 ### ~~A2. Why alignment is the right quantity~~ — **done**
 The derivation is in the paper: the decision is an argmax over cosines, so what
@@ -48,9 +55,14 @@ separations, and moving one vector onto its own centroid gains that class +0.550
 of recall while costing its nearest neighbour −0.012 and everyone else +0.001,
 falling to +0.025 as the classes crowd together. `make synthetic`,
 `results/synthetic.json`.
-**Still open:** the derivation is informal. A bound rather than an argument —
-expected margin change as a function of Δa and the neighbour distances — would
-be stronger, and is a theory exercise rather than a measurement.
+**Follow-up closed:** formal distribution-free margin-change bounds derived in
+`docs/margin_bound.md` and verified numerically (`make margin-bound`,
+`results/margin_bound.json`). Theorem 1 gives exact single-class margin change
+E[Δm] = r_c Δa_c (max error 4.7e-16 across all 103 real classes); Theorems 2
+and 3 give the active-competitor sandwich and neighbour-distance geometric
+bound in terms of cohesion r_c, dispersion σ_c = √(1−r_c²), and centroid
+angles θ_cj, with 0 violations across all 84 synthetic and 103 real classes
+(pooled ρ(r_c Δa_c, Δm) = +0.768).
 
 ### ~~A3. How much writing is enough~~ — **done**
 Twenty words, on both German sets: name only 29.4%, +10 words 47.5%, **+20

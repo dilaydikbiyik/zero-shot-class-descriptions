@@ -5,7 +5,7 @@ PYTHON ?= $(shell \
 	elif command -v python3 >/dev/null 2>&1; then command -v python3; \
 	else echo python; fi)
 
-.PHONY: help install reproduce test lint annotate merge verify verify-new verify-apply second-annotator second-annotator-score llm-baseline llm-baseline-local llm-baseline-second llm-baseline-definitions study rocchio-preregister rocchio rocchio-definitions-preregister rocchio-definitions paper-tables paper submission demo clean rocchio-mpnet-preregister rocchio-mpnet rocchio-labse-preregister rocchio-labse references preprint independent-descriptions description-source-preregister description-source rocchio-sensitivity abstention dose-response description-noise hierarchy synthetic brown-preregister brown arxiv-fetch arxiv-preregister arxiv official-nace-fetch official-nace-preregister official-nace encoder-mechanism-preregister encoder-mechanism turkish-fetch turkish-native-export turkish-native-merge turkish-preregister turkish labelfree-preregister labelfree extended-set extended-model-labels extended-merge extended-preregister extended-eval author-coding author-coding-score model-coding translate-queue benchmark benchmark-second-device overlap-estimate rewrite-priority diagnose submission-record
+.PHONY: help install reproduce test lint annotate merge verify verify-new verify-apply second-annotator second-annotator-score llm-baseline llm-baseline-local llm-baseline-second llm-baseline-definitions study rocchio-preregister rocchio rocchio-definitions-preregister rocchio-definitions paper-tables paper submission demo clean rocchio-mpnet-preregister rocchio-mpnet rocchio-labse-preregister rocchio-labse references preprint independent-descriptions description-source-preregister description-source rocchio-sensitivity abstention dose-response description-noise hierarchy synthetic margin-bound brown-preregister brown arxiv-fetch arxiv-preregister arxiv official-nace-fetch official-nace-preregister official-nace encoder-mechanism-preregister encoder-mechanism turkish-fetch turkish-native-export turkish-native-merge turkish-preregister turkish labelfree-preregister labelfree labelfree-threshold extended-set extended-model-labels extended-merge extended-preregister extended-eval author-coding author-coding-score model-coding translate-queue benchmark benchmark-second-device overlap-estimate rewrite-priority diagnose submission-record
 
 help:
 	@echo "Using PYTHON = $(PYTHON)"
@@ -244,6 +244,9 @@ labelfree-preregister:
 labelfree:
 	$(PYTHON) -m experiments.run_labelfree_predictor
 
+labelfree-threshold:
+	$(PYTHON) -m experiments.run_labelfree_threshold
+
 official-nace-fetch:
 	$(PYTHON) -m experiments.fetch_official_nace
 
@@ -309,6 +312,9 @@ hierarchy:
 
 synthetic:
 	$(PYTHON) -m experiments.run_synthetic
+
+margin-bound:
+	$(PYTHON) -m experiments.run_margin_bound
 
 overlap-estimate:
 	$(PYTHON) -m experiments.run_overlap_estimate
