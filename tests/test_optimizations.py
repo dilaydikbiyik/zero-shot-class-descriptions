@@ -465,3 +465,91 @@ class TestA1ThresholdAndA2MarginBound:
         assert saved["summary"]["theorem1_max_abs_error_real"] < 1e-12
         assert saved["summary"]["theorem2_total_violations_real"] == 0
         assert saved["summary"]["theorem3_total_violations_real"] == 0
+
+
+class TestHarnessOptimizations:
+    def test_corpus_statistics_transform_matches_dense_and_caches_analyzer(self):
+        from experiments.corpus_stats import CorpusStatistics
+
+        stats = CorpusStatistics(
+            vocabulary={"software": 0, "cloud": 1, "handel": 2, "software cloud": 3},
+            idf=np.array([1.5, 2.0, 1.2, 2.5], dtype=np.float64),
+            n_documents=10,
+            ngram_range=[1, 2],
+            lowercase=True,
+            sublinear_tf=True,
+        )
+        # Analyzer and feature_names are cached across calls.
+        assert stats._analyzer() is stats._analyzer()
+        assert stats.feature_names is stats.feature_names
+        assert stats.feature_names == ["software", "cloud", "handel", "software cloud"]
+
+        vec = stats.transform("Software software cloud unknownword")
+        # Manual reference: software tf=2 -> 1+ln(2), cloud tf=1 -> 1, "software cloud" tf=1 -> 1
+        ref = np.array([
+            (1.0 + np.log(2.0)) * 1.5,
+            1.0 * 2.0,
+            0.0,
+            1.0 * 2.5,
+        ], dtype=np.float64)
+        ref /= np.linalg.norm(ref)
+        assert np.allclose(vec, ref, atol=1e-15)
+        assert np.allclose(stats.transform("completely unknown"), np.zeros(4))
+
+    def test_embedding_ranker_handles_seedless_sectors_and_batches(self, monkeypatch, tmp_path):
+        from experiments import systems
+
+        svc, model = _make_embedder(monkeypatch, tmp_path, dim=12)
+        tax_path = tmp_path / "sectors.json"
+        tax_path.write_text(json.dumps({
+            "sectors": {
+                "A": {"name": "Agri", "description": "Farming", "seed_keywords": ["farm"]},
+                "B": {"name": "EmptySeeds", "description": "Other", "seed_keywords": []},
+            }
+        }), encoding="utf-8")
+
+        monkeypatch.setattr(systems, "get_embedder", lambda name=None: svc)
+        ranker = systems.EmbeddingRanker(
+            use_description=False, use_seeds=True, taxonomy_path=tax_path
+        )
+        assert len(model.encode_calls) == 1
+        assert np.allclose(ranker.sector_vectors[1], np.zeros(12))
+        ranked = ranker.rank("farming crops")
+        assert len(ranked) == 2
+        assert all(np.isfinite(score) for _, score in ranked)
+
+    def test_diagnose_pseudo_alignment_skips_zero_norm_centroid(self):
+        from experiments.diagnose import pseudo_alignment
+
+        vectors = np.array([[1.0, 0.0], [0.0, 1.0]])
+        # Antipodal docs assigned to class 0 produce a zero-norm centroid.
+        docs = np.array([[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0]])
+        chosen = np.array([0, 0, 1])
+        out = pseudo_alignment(vectors, docs, chosen, n_classes=2)
+        assert 0 not in out
+        assert out[1] == pytest.approx(1.0)
+
+    def test_benchmark_classify_batch_bypasses_embedding_cache(self, monkeypatch):
+        from experiments import benchmark, systems
+
+        seen_kwargs = []
+
+        class _SpyEmbedder:
+            def embed_texts(self, texts, batch_size=32, use_cache=True):
+                seen_kwargs.append(use_cache)
+                return [np.ones(4, dtype=np.float32) for _ in texts]
+
+            def embed_text(self, text, use_cache=True):
+                return np.ones(4, dtype=np.float32)
+
+        monkeypatch.setattr(systems, "get_embedder", lambda m, d="cpu": _SpyEmbedder())
+        monkeypatch.setattr(
+            benchmark,
+            "load_taxonomy",
+            lambda: {"A": {"name": "A", "description": "desc A"}, "B": {"name": "B", "description": "desc B"}},
+        )
+        _, classify_batch = benchmark.embedding_system("dummy-model")
+        preds = classify_batch(["doc 1", "doc 2"])
+        assert len(preds) == 2
+        # First call embeds sectors (cached ok); batch timing call must pass use_cache=False.
+        assert seen_kwargs == [True, False]

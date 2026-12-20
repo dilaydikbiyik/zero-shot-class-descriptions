@@ -199,6 +199,7 @@ class TfidfRanker:
         self.vectorizer = None
         self.stats = None
         self.sector_matrix = None
+        self._sector_unit = None
 
     def _sector_document(self, code: str) -> str:
         info = self.taxonomy[code]
@@ -237,6 +238,9 @@ class TfidfRanker:
             self.vectorizer = None
             self.stats = CorpusStatistics.load()
         self.sector_matrix = np.vstack([self._vector(d) for d in sector_docs])
+        mat = np.asarray(self.sector_matrix, dtype=np.float64)
+        norms = np.linalg.norm(mat, axis=1, keepdims=True)
+        self._sector_unit = np.divide(mat, norms, out=np.zeros_like(mat), where=norms > 0.0)
 
     def _vector(self, text: str) -> np.ndarray:
         if self.vectorizer is not None:
@@ -244,10 +248,15 @@ class TfidfRanker:
         return self.stats.transform(text)
 
     def rank(self, text: str) -> List[Tuple[str, float]]:
-        from sklearn.metrics.pairwise import cosine_similarity
-
-        vec = self._vector(text).reshape(1, -1)
-        sims = cosine_similarity(vec, self.sector_matrix)[0]
+        vec = np.asarray(self._vector(text), dtype=np.float64)
+        v_norm = float(np.linalg.norm(vec))
+        if v_norm == 0.0:
+            sims = np.zeros(len(self.codes), dtype=np.float64)
+        else:
+            with np.errstate(all="ignore"):
+                sims = self._sector_unit @ (vec / v_norm)
+            if not np.isfinite(sims).all():
+                raise ValueError(f"Non-finite TF-IDF similarity for text: {text[:80]!r}")
         order = np.argsort(-sims)
         return [(self.codes[i], float(sims[i])) for i in order]
 
@@ -291,35 +300,54 @@ class EmbeddingRanker:
         self.taxonomy = load_taxonomy(taxonomy_path)
         self.codes = sorted(self.taxonomy)
         self.sector_vectors = self._build_sector_vectors()
+        mat = np.asarray(self.sector_vectors, dtype=np.float64)
+        norms = np.linalg.norm(mat, axis=1, keepdims=True)
+        self._sector_unit = np.divide(mat, norms, out=np.zeros_like(mat), where=norms > 0.0)
 
     def _build_sector_vectors(self) -> np.ndarray:
-        vectors = []
-        for code in self.codes:
+        desc_entries: List[Tuple[int, str]] = []
+        seed_entries: List[Tuple[int, str]] = []
+        for idx, code in enumerate(self.codes):
             info = self.taxonomy[code]
-            parts = []
             if self.use_description:
-                parts.append(
-                    self.embedder.embed_text(f"{info.get('name', '')}. {info.get('description', '')}")
+                desc_entries.append(
+                    (idx, f"{info.get('name', '')}. {info.get('description', '')}")
                 )
             seeds = info.get("seed_keywords", [])
             if self.use_seeds and seeds:
-                parts.append(self.embedder.embed_text(", ".join(seeds)))
-            vectors.append(np.mean(np.vstack(parts), axis=0))
+                seed_entries.append((idx, ", ".join(seeds)))
+
+        all_texts = [t for _, t in desc_entries] + [t for _, t in seed_entries]
+        all_embs = self.embedder.embed_texts(all_texts) if all_texts else []
+        desc_map = {idx: emb for (idx, _), emb in zip(desc_entries, all_embs[:len(desc_entries)])}
+        seed_map = {idx: emb for (idx, _), emb in zip(seed_entries, all_embs[len(desc_entries):])}
+
+        vectors = []
+        for idx in range(len(self.codes)):
+            parts = []
+            if idx in desc_map:
+                parts.append(desc_map[idx])
+            if idx in seed_map:
+                parts.append(seed_map[idx])
+            if parts:
+                vectors.append(np.mean(np.vstack(parts), axis=0))
+            else:
+                vectors.append(np.zeros(self.embedder.embedding_dim, dtype=np.float32))
         return np.vstack(vectors)
 
     def rank(self, text: str) -> List[Tuple[str, float]]:
         if self.preprocess_input:
             text = get_preprocessor().clean_text(text) or text
         vec = np.asarray(self.embedder.embed_text(text), dtype=np.float64)
-        sectors = np.asarray(self.sector_vectors, dtype=np.float64)
+        v_norm = float(np.linalg.norm(vec))
         # The model's forward pass leaves a floating-point flag set in BLAS,
         # which numpy then reports against the *next* matmul it sees — ours.
         # The inputs are checked below, so the flag is not about this code.
-        with np.errstate(all="ignore"):
-            norms = np.linalg.norm(sectors, axis=1) * np.linalg.norm(vec)
-            sims = np.zeros(len(self.codes))
-            nonzero = norms > 0
-            sims[nonzero] = (sectors[nonzero] @ vec) / norms[nonzero]
+        if v_norm == 0.0:
+            sims = np.zeros(len(self.codes), dtype=np.float64)
+        else:
+            with np.errstate(all="ignore"):
+                sims = self._sector_unit @ (vec / v_norm)
         if not np.isfinite(sims).all():
             raise ValueError(f"Non-finite similarity for text: {text[:80]!r}")
         order = np.argsort(-sims)

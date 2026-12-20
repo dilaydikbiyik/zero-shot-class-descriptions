@@ -122,20 +122,28 @@ def embedding_system(model_name: str, device: str = "cpu"):
     taxonomy = load_taxonomy()
     codes = sorted(taxonomy)
     texts = [f"{taxonomy[c].get('name', '')}. {taxonomy[c].get('description', '')}" for c in codes]
-    sectors = np.vstack([np.asarray(embedder.embed_text(t), dtype=np.float64) for t in texts])
-    sectors /= np.linalg.norm(sectors, axis=1, keepdims=True)
+    sectors = np.vstack([
+        np.asarray(v, dtype=np.float64)
+        for v in embedder.embed_texts(texts, batch_size=BATCH)
+    ])
+    sec_norms = np.linalg.norm(sectors, axis=1, keepdims=True)
+    sectors = np.divide(sectors, sec_norms, out=np.zeros_like(sectors), where=sec_norms > 0.0)
 
     def vector(text: str) -> np.ndarray:
         v = np.asarray(embedder.embed_text(text, use_cache=False), dtype=np.float64)
-        return v / np.linalg.norm(v)
+        n = float(np.linalg.norm(v))
+        return v / n if n > 0.0 else v
 
     def classify(text: str) -> str:
         return codes[int(np.argmax(vector(text) @ sectors.T))]
 
     def classify_batch(texts: Sequence[str]) -> List[str]:
-        matrix = np.vstack([np.asarray(v, dtype=np.float64)
-                            for v in embedder.embed_texts(list(texts), batch_size=BATCH)])
-        matrix /= np.linalg.norm(matrix, axis=1, keepdims=True)
+        matrix = np.vstack([
+            np.asarray(v, dtype=np.float64)
+            for v in embedder.embed_texts(list(texts), batch_size=BATCH, use_cache=False)
+        ])
+        norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+        matrix = np.divide(matrix, norms, out=np.zeros_like(matrix), where=norms > 0.0)
         return [codes[i] for i in np.argmax(matrix @ sectors.T, axis=1)]
 
     return classify, classify_batch

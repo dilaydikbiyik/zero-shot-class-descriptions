@@ -190,15 +190,25 @@ class EmbeddingService:
             cand = np.divide(cand, cand_norms, out=np.zeros_like(cand), where=cand_norms > 0.0)
 
         q = np.asarray(query, dtype=np.float64)
+        # Transformer forward passes can leave a sticky FPE flag in BLAS on
+        # Apple Silicon; guard the matmul and explicitly verify finiteness.
         if q.ndim == 1:
             q_norm = float(np.linalg.norm(q))
             if q_norm == 0.0:
                 return np.zeros(cand.shape[0], dtype=np.float64)
-            return cand @ (q / q_norm)
+            with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+                out = cand @ (q / q_norm)
+            if not np.isfinite(out).all():
+                raise ValueError("Non-finite cosine similarity encountered")
+            return out
 
         q_norms = np.linalg.norm(q, axis=1, keepdims=True)
         q_unit = np.divide(q, q_norms, out=np.zeros_like(q), where=q_norms > 0.0)
-        return q_unit @ cand.T
+        with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+            out = q_unit @ cand.T
+        if not np.isfinite(out).all():
+            raise ValueError("Non-finite cosine similarity encountered")
+        return out
 
     def _get_cache_key(self, text: str) -> str:
         """Generate model-scoped SHA-256 cache key for text."""

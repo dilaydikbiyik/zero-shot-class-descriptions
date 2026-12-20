@@ -88,7 +88,7 @@ def main():
     print("✓ Quick Start Complete!")
     print("="*80)
     print("\nNext steps:")
-    print("  1. Run: python test_integration.py")
+    print("  1. Run: make test")
     print("  2. Process your CSV: python main.py")
 
 

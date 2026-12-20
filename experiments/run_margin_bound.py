@@ -62,7 +62,10 @@ TOL = 1e-10
 def margins_and_competitors(docs: np.ndarray, vectors: np.ndarray,
                             class_idx: int) -> Tuple[np.ndarray, np.ndarray]:
     """Margins and best-competitor indices for documents belonging to ``class_idx``."""
-    scores = docs @ vectors.T
+    with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+        scores = docs @ vectors.T
+    if not np.isfinite(scores).all():
+        raise ValueError("Non-finite similarity scores in margin bound check")
     own = scores[:, class_idx]
     comp = scores.copy()
     comp[:, class_idx] = -np.inf

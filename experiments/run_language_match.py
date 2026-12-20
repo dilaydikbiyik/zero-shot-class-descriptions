@@ -40,20 +40,31 @@ def sector_vectors(descriptions: Dict[str, str], seeds: Dict[str, List[str]], us
     """Build one vector per section from a given set of descriptions."""
     embedder = get_embedder()
     codes = sorted(descriptions)
+    desc_texts = [descriptions[c] for c in codes]
+    seed_entries = [
+        (i, ", ".join(seeds[c])) for i, c in enumerate(codes) if use_seeds and seeds.get(c)
+    ]
+    all_embs = embedder.embed_texts(
+        desc_texts + [t for _, t in seed_entries], batch_size=64
+    )
+    desc_embs = all_embs[:len(codes)]
+    seed_map = {i: emb for (i, _), emb in zip(seed_entries, all_embs[len(codes):])}
+
     vectors = []
-    for code in codes:
-        parts = [embedder.embed_text(descriptions[code])]
-        if use_seeds and seeds.get(code):
-            parts.append(embedder.embed_text(", ".join(seeds[code])))
+    for i in range(len(codes)):
+        parts = [desc_embs[i]]
+        if i in seed_map:
+            parts.append(seed_map[i])
         vectors.append(np.asarray(np.mean(np.vstack(parts), axis=0), dtype=np.float64))
     return codes, np.vstack(vectors)
 
 
 def evaluate(codes, vectors, documents: List[str], gold: List[str]) -> Dict:
     embedder = get_embedder()
-    docs = np.vstack(
-        [np.asarray(embedder.embed_text(d), dtype=np.float64) for d in documents]
-    )
+    docs = np.vstack([
+        np.asarray(v, dtype=np.float64)
+        for v in embedder.embed_texts(list(documents), batch_size=64)
+    ])
     docs /= np.linalg.norm(docs, axis=1, keepdims=True)
     vecs = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
     order = np.argsort(-(docs @ vecs.T), axis=1)

@@ -42,8 +42,12 @@ DOCS_PER_CLASS = 80
 
 def unit(texts: Sequence[str]) -> np.ndarray:
     embedder = get_embedder()
-    matrix = np.vstack([np.asarray(embedder.embed_text(t), dtype=np.float64) for t in texts])
-    return matrix / np.linalg.norm(matrix, axis=1, keepdims=True)
+    matrix = np.vstack([
+        np.asarray(v, dtype=np.float64)
+        for v in embedder.embed_texts(list(texts), batch_size=64)
+    ])
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    return np.divide(matrix, norms, out=np.zeros_like(matrix), where=norms > 0.0)
 
 
 def load_nace():

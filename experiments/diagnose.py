@@ -131,7 +131,10 @@ def assign(docs: np.ndarray, vectors: np.ndarray) -> Tuple[np.ndarray, np.ndarra
     The margin is the gap to the runner-up. It is the quantity the abstention
     study thresholds, and it costs nothing extra to compute.
     """
-    scores = docs @ vectors.T
+    with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+        scores = docs @ vectors.T
+    if not np.isfinite(scores).all():
+        raise ValueError("Non-finite similarity scores in diagnose.assign")
     order = np.argsort(-scores, axis=1)
     top = order[:, 0]
     margin = scores[np.arange(len(scores)), top] - scores[np.arange(len(scores)), order[:, 1]]
@@ -152,7 +155,9 @@ def pseudo_alignment(vectors: np.ndarray, docs: np.ndarray,
         idx = np.flatnonzero(chosen == i)
         if idx.size:
             centroid = docs[idx].mean(axis=0)
-            out[i] = float(vectors[i] @ (centroid / np.linalg.norm(centroid)))
+            norm = float(np.linalg.norm(centroid))
+            if norm > 0.0:
+                out[i] = float(vectors[i] @ (centroid / norm))
     return out
 
 

@@ -172,8 +172,12 @@ def embedding_features(texts: Sequence[str]):
     from experiments.systems import get_embedder
 
     embedder = get_embedder()
-    matrix = np.vstack([np.asarray(embedder.embed_text(t), dtype=np.float64) for t in texts])
-    matrix /= np.linalg.norm(matrix, axis=1, keepdims=True)
+    matrix = np.vstack([
+        np.asarray(v, dtype=np.float64)
+        for v in embedder.embed_texts(list(texts), batch_size=64)
+    ])
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    matrix = np.divide(matrix, norms, out=np.zeros_like(matrix), where=norms > 0.0)
     return lambda train, test: (matrix[train], matrix[test])
 
 

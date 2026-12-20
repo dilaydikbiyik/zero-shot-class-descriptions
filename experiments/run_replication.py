@@ -135,9 +135,10 @@ def main() -> int:
     print(f"{len(texts)} documents, {len(set(labels))} classes", flush=True)
 
     embedder = get_embedder(args.encoder) if args.encoder else get_embedder()
-    docs = np.vstack(
-        [np.asarray(embedder.embed_text(t), dtype=np.float64) for t in texts]
-    )
+    docs = np.vstack([
+        np.asarray(v, dtype=np.float64)
+        for v in embedder.embed_texts(list(texts), batch_size=64)
+    ])
     docs /= np.linalg.norm(docs, axis=1, keepdims=True)
 
     conditions = {
@@ -148,9 +149,10 @@ def main() -> int:
 
     results, correct = {}, {}
     for name, descriptions in conditions.items():
-        vecs = np.vstack(
-            [np.asarray(embedder.embed_text(descriptions[n]), dtype=np.float64) for n in names]
-        )
+        vecs = np.vstack([
+            np.asarray(v, dtype=np.float64)
+            for v in embedder.embed_texts([descriptions[n] for n in names], batch_size=64)
+        ])
         vecs /= np.linalg.norm(vecs, axis=1, keepdims=True)
         order = np.argsort(-(docs @ vecs.T), axis=1)
         predicted = [names[order[i, 0]] for i in range(len(labels))]

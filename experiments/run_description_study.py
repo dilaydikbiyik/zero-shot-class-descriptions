@@ -101,16 +101,18 @@ def main() -> int:
 
     samples = load_labeled_samples_split(None if args.half == "all" else args.half)
     gold = [s.true_sector for s in samples]
-    docs = np.vstack(
-        [np.asarray(embedder.embed_text(s.purpose), dtype=np.float64) for s in samples]
-    )
+    docs = np.vstack([
+        np.asarray(v, dtype=np.float64)
+        for v in embedder.embed_texts([s.purpose for s in samples], batch_size=64)
+    ])
     docs /= np.linalg.norm(docs, axis=1, keepdims=True)
 
     results, correct = {}, {}
     for name, descriptions in conditions.items():
-        vecs = np.vstack(
-            [np.asarray(embedder.embed_text(descriptions[c]), dtype=np.float64) for c in codes]
-        )
+        vecs = np.vstack([
+            np.asarray(v, dtype=np.float64)
+            for v in embedder.embed_texts([descriptions[c] for c in codes], batch_size=64)
+        ])
         vecs /= np.linalg.norm(vecs, axis=1, keepdims=True)
         order = np.argsort(-(docs @ vecs.T), axis=1)
         predicted = [codes[order[i, 0]] for i in range(len(gold))]

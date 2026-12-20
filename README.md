@@ -676,7 +676,7 @@ make test          # or: pytest tests/ -q
 make lint
 ```
 
-284 tests: 181 covering the experiment harness, 103 covering the pipeline. One of
+288 tests: 181 covering the experiment harness, 107 covering the pipeline. One of
 them asserts that the harness's "full system" predicts the same section as the
 shipped `SectorClassifier`, so the ablation table measures the real pipeline
 rather than a lookalike. Another reads every figure the diagnostic quotes out of

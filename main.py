@@ -96,7 +96,7 @@ def main():
 
     print("\nSector Distribution:")
     for sector, count in sorted(stats['sector_distribution'].items()):
-        pct = (count / stats['successful']) * 100
+        pct = (count / stats['successful']) * 100 if stats['successful'] else 0.0
         print(f"  {sector:2s}: {count:5d} ({pct:5.1f}%)")
 
     print("\n" + "="*80)

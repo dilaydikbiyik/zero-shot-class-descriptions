@@ -97,7 +97,10 @@ def load(classes: List[str]) -> Dict[str, List[str]]:
 
 def unit(texts):
     embedder = get_embedder()
-    m = np.vstack([np.asarray(embedder.embed_text(t), dtype=np.float64) for t in texts])
+    m = np.vstack([
+        np.asarray(v, dtype=np.float64)
+        for v in embedder.embed_texts(list(texts), batch_size=64)
+    ])
     return m / np.linalg.norm(m, axis=1, keepdims=True)
 
 

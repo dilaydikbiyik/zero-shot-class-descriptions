@@ -76,23 +76,19 @@ that holds only once.
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Introduction}
 
-Assigning economic activity codes to free-text company descriptions is a
-routine task for statistical offices, business registries and commercial data
-providers, and a poorly supervised one: labelled examples are expensive,
-taxonomies are revised, and the classes number in the tens or hundreds. The
-standard remedy is zero-shot classification against the taxonomy itself. Each
-class is represented by a short natural-language description, both description
-and document are embedded by a sentence encoder, and the document is assigned to
-the nearest class.
+Assigning economic activity codes to free-text company descriptions is routine
+for statistical offices and registries, and poorly supervised: labels are
+expensive, taxonomies are revised (e.g.\ NACE's 2025 revision;
+\citealp{eu-2023-nace-rev21}), and classes number in the tens or hundreds. The
+standard remedy is zero-shot classification: embed each class's short
+description and each document with a sentence encoder, and pick the nearest
+class.
 
-The class descriptions in such a pipeline are usually inherited rather than
-designed: from the taxonomy's own published labels, an internal glossary, or
-whoever set the system up. Their wording is treated as a configuration detail
-rather than a modelling decision: comparisons in this setting vary the encoder,
-the scoring function or the calibration and hold the description fixed. We
-measure it instead, and identify the quantity that predicts what it is worth. It
-is a large lever and a cheap one---worth more than swapping the encoder costs
-(Table~\ref{tab:ablation})---for the classifiers studied here.
+Class descriptions are usually inherited from published labels or internal
+glossaries and held fixed while encoders, scoring or calibration vary. We
+measure the description itself and identify what predicts its gain: a cheap
+lever worth more than swapping encoders (Table~\ref{tab:ablation}) for the
+classifiers studied here.
 
 What we contribute is not a model but a measurement and the quantity behind
 it: what a class description buys, why it buys it, and how far that can be
@@ -142,36 +138,28 @@ told in advance without labels. In detail:
 \section{Related Work}
 
 \paragraph{Classifying from the meaning of the class.}
-Assigning documents to classes with no labelled examples, using only what the
-class name means, was introduced as \emph{dataless} classification
-\citep{chang-etal-2008-importance} and extended to hierarchies
-\citep{song-roth-2014-dataless}, both placing class and document in a shared
-space and taking the nearest class. Practice now replaces that space with a
-pretrained encoder \citep{devlin-etal-2019-bert}, usually a sentence encoder
-trained contrastively \citep{reimers-gurevych-2019-sentence}, multilingually
-either jointly pretrained \citep{conneau-etal-2020-unsupervised} or distilled
-into new languages \citep{reimers-gurevych-2020-making}; an influential
-alternative recasts the decision as entailment between the document and a
-hypothesis built from the class \citep{yin-etal-2019-benchmarking}. What
-these share is that the class is represented by text someone wrote, and that the
-text itself is treated as given: the reported comparisons vary the encoder, the
-scoring function or the calibration, not the description.
+Zero-shot assignment from class meaning began as \emph{dataless} classification
+\citep{chang-etal-2008-importance,song-roth-2014-dataless} and now uses
+pretrained \citep{devlin-etal-2019-bert}, contrastive
+\citep{reimers-gurevych-2019-sentence}, and multilingual encoders
+\citep{conneau-etal-2020-unsupervised,reimers-gurevych-2020-making}, or
+entailment against a class hypothesis \citep{yin-etal-2019-benchmarking}. Recent
+work expands hierarchical labels via LLMs \citep{paletto-etal-2024-label},
+distils LLM label alignment into bi-encoders \citep{zhang-etal-2025-large}, or
+varies German class descriptions in prompts \citep{munker-etal-2025-zero}. Across
+these settings, class text is typically treated as given while encoders, scoring
+or calibration vary, rather than isolating what a description buys.
 
 \paragraph{The wording of the label, as prompt engineering.}
-That the surface form of a label matters is well established for prompted
-language models. Verbalizers are hand-designed \citep{schick-schutze-2021-exploiting},
-searched automatically over single tokens \citep{schick-etal-2020-automatically},
-or optimised as discrete triggers \citep{shin-etal-2020-autoprompt}; prompt and
-demonstration selection can be tuned jointly with the model
-\citep{gao-etal-2021-making}, and the resulting systems are famously sensitive
-to incidental choices such as the order of examples
-\citep{lu-etal-2022-fantastically}. This sensitivity is not the same thing as
-sensitivity to \emph{meaning}: \citet{webson-pavlick-2022-prompt} show that
-models can perform as well with irrelevant or actively misleading prompts as
-with sensible ones, which makes the semantic content of a label an open question
-rather than a settled one. Our setting isolates it: with no prompted model, no
-in-context example and no token search---a description enters only as an
-embedding---a change in the description can act only through what it means.
+Label surface form matters for prompted models: verbalizers are hand-designed
+\citep{schick-schutze-2021-exploiting}, searched over tokens
+\citep{schick-etal-2020-automatically}, or optimised as triggers
+\citep{shin-etal-2020-autoprompt}, with prompts and examples jointly tuned
+\citep{gao-etal-2021-making} yet sensitive to order
+\citep{lu-etal-2022-fantastically}. Because models often perform as well with
+misleading prompts \citep{webson-pavlick-2022-prompt}, semantic sensitivity
+remains open. Our setting isolates it: with no prompted model, demonstrations or
+token search, a description acts only through its embedding.
 
 \paragraph{Keyword extraction.}
 The adjacent literature scores candidate phrases by embedding similarity
@@ -322,8 +310,8 @@ languages---Turkish, German and English---against German and English
 documents, which is the scope we claim for it and no wider. The
 effect survives a change of encoder, of family and of generation: content is
 worth \MpnetContentEffect~points on mpnet-base-v2 (\MpnetContentPStat),
-\LabseContentEffect\ on LaBSE (\LabseContentPStat), trained by translation
-ranking rather than distillation, and \BgeContentEffect\ on \BgeModel\
+\LabseContentEffect\ on LaBSE \citep{feng-etal-2022-language} (\LabseContentPStat), trained by translation
+ranking rather than distillation, and \BgeContentEffect\ on \BgeModel\ \citep{chen-etal-2024-m3}
 (\BgeContentPStat), a recent encoder five times the size of ours that still
 reaches only \BgeTopOne\ against \OursTopOne. None of the three shows a
 positive language contrast; on \BgeModel\ it is
@@ -784,7 +772,11 @@ with no encoder at all (Section~\ref{sec:references}). The label-free test has
 been run on three encoders and gives the same class-level result on each,
 including on LaBSE, where it nonetheless cost \RocchioLabseReutersGain~points on
 Reuters---the one corpus-and-encoder pair where moving the vectors toward their
-documents hurt.
+documents hurt. None of our four encoders is an instruction-conditioned
+LLM-backbone embedder of the generation benchmarked on MMTEB
+\citep{enevoldsen-etal-2025-mmteb}, such as Qwen3-Embedding
+\citep{zhang-etal-2025-qwen3}; whether the same alignment mechanism holds under
+task-conditioned prompts remains open.
 
 The cost figures in Section~\ref{sec:cost} come from one machine and one
 implementation of each system; they order the systems, they do not fix absolute

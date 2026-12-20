@@ -62,14 +62,17 @@ def class_level(
         for doc in documents[name]:
             flat.append(doc)
             gold.append(name)
-    docs = np.vstack([np.asarray(embedder.embed_text(d), dtype=np.float64) for d in flat])
+    docs = np.vstack([
+        np.asarray(v, dtype=np.float64) for v in embedder.embed_texts(flat, batch_size=64)
+    ])
     docs /= np.linalg.norm(docs, axis=1, keepdims=True)
 
     recall, terse_vectors = {}, None
     for label, descriptions in (("terse", terse), ("rich", rich)):
-        vecs = np.vstack(
-            [np.asarray(embedder.embed_text(descriptions[n]), dtype=np.float64) for n in names]
-        )
+        vecs = np.vstack([
+            np.asarray(v, dtype=np.float64)
+            for v in embedder.embed_texts([descriptions[n] for n in names], batch_size=64)
+        ])
         vecs /= np.linalg.norm(vecs, axis=1, keepdims=True)
         if label == "terse":
             terse_vectors = vecs

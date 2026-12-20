@@ -10,8 +10,8 @@ scikit-learn would: sublinear term frequency, multiply by IDF, L2-normalise.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
-from typing import Dict, List, Optional
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional
 
 import numpy as np
 
@@ -28,13 +28,21 @@ class CorpusStatistics:
     ngram_range: List[int]
     lowercase: bool = True
     sublinear_tf: bool = True
+    _cached_analyzer: Optional[Callable[[str], List[str]]] = field(
+        default=None, init=False, repr=False, compare=False
+    )
+    _cached_feature_names: Optional[List[str]] = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     @property
     def feature_names(self) -> List[str]:
-        names = [""] * len(self.vocabulary)
-        for term, index in self.vocabulary.items():
-            names[index] = term
-        return names
+        if self._cached_feature_names is None:
+            names = [""] * len(self.vocabulary)
+            for term, index in self.vocabulary.items():
+                names[index] = term
+            self._cached_feature_names = names
+        return self._cached_feature_names
 
     # ── construction ────────────────────────────────────────────────────────
 
@@ -103,26 +111,37 @@ class CorpusStatistics:
         ``build_analyzer`` does not require a fitted vectorizer, so tokenisation
         stays identical to the fitted path without carrying a pickle around.
         """
-        from sklearn.feature_extraction.text import TfidfVectorizer
+        if self._cached_analyzer is None:
+            from sklearn.feature_extraction.text import TfidfVectorizer
 
-        return TfidfVectorizer(
-            lowercase=self.lowercase, ngram_range=tuple(self.ngram_range)
-        ).build_analyzer()
+            self._cached_analyzer = TfidfVectorizer(
+                lowercase=self.lowercase, ngram_range=tuple(self.ngram_range)
+            ).build_analyzer()
+        return self._cached_analyzer
 
     def transform(self, text: str) -> np.ndarray:
         """One document to a dense L2-normalised TF-IDF vector."""
-        counts = np.zeros(len(self.vocabulary), dtype=np.float64)
+        weights = np.zeros(len(self.vocabulary), dtype=np.float64)
+        term_counts: Dict[int, int] = {}
+        vocab_get = self.vocabulary.get
         for term in self._analyzer()(text):
-            index = self.vocabulary.get(term)
+            index = vocab_get(term)
             if index is not None:
-                counts[index] += 1.0
+                term_counts[index] = term_counts.get(index, 0) + 1
 
-        present = counts > 0
+        if not term_counts:
+            return weights
+
+        indices = np.fromiter(term_counts.keys(), dtype=np.intp, count=len(term_counts))
+        tf = np.fromiter(term_counts.values(), dtype=np.float64, count=len(term_counts))
         if self.sublinear_tf:
-            counts[present] = 1.0 + np.log(counts[present])
-        weights = counts * self.idf
-        norm = np.linalg.norm(weights)
-        return weights / norm if norm > 0 else weights
+            tf = 1.0 + np.log(tf)
+        active = tf * self.idf[indices]
+        norm = float(np.linalg.norm(active))
+        if norm > 0.0:
+            active /= norm
+        weights[indices] = active
+        return weights
 
 
 def main(argv: Optional[List[str]] = None) -> int:

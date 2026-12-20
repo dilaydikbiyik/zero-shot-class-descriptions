@@ -8,7 +8,7 @@ classes. Eleven preregistered studies, 51 predictions committed to version contr
 before they were measured, 42 held and the nine failures published. 80
 comparisons corrected together with Holm (49 nominal, 34 surviving). The advice
 the work supports is collected in `docs/recipe.md`, with a measured budget, a
-measured price for getting it wrong, and an abstention curve. 284 tests in CI,
+measured price for getting it wrong, and an abstention curve. 288 tests in CI,
 paper body at the 8-page limit. Submitted to ARR on 12 October 2026 as
 submission 6377; the version that was uploaded is pinned at tag
 `v1-arr-october-2026` and described in `docs/submission_v1.md`. **That

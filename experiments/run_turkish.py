@@ -135,9 +135,10 @@ def class_texts(entries: Dict[str, Dict[str, str]], arm: str, names: Sequence[st
 # ------------------------------------------------------------- the measurement
 def embed(texts: Sequence[str]) -> np.ndarray:
     embedder = get_embedder()
-    matrix = np.vstack(
-        [np.asarray(embedder.embed_text(t), dtype=np.float64) for t in texts]
-    )
+    matrix = np.vstack([
+        np.asarray(v, dtype=np.float64)
+        for v in embedder.embed_texts(list(texts), batch_size=64)
+    ])
     return matrix / np.linalg.norm(matrix, axis=1, keepdims=True)
 
 
